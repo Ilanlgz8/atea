@@ -1,6 +1,10 @@
 # see https://symfony.com/doc/current/reference/configuration/framework.html
 framework:
     secret: '%env(APP_SECRET)%'
+    http_client:
+        default_options:
+            timeout: 4
+            max_duration: 5
 
     # Note that the session will be started ONLY if you read or write from it.
     session: true

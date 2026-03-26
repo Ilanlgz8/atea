@@ -1,0 +1,327 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}EnergyFlex | Dashboard{% endblock %}
+
+{% block body %}
+    <main class="energy-page">
+        <section class="hero">
+            <div>
+                <p class="eyebrow">ATEA x EnergyFlex</p>
+                <h1>Dashboard energie essentiel</h1>
+                <p class="subtitle">Donnees du jour en France: prix, reseau, meteo locale et tendance recente.</p>
+            </div>
+            <div class="source-grid">
+                <div class="source-chip">
+                    <span>Prix energie</span>
+                    <strong>{{ dashboard.apiStatus.price }}</strong>
+                </div>
+                <div class="source-chip">
+                    <span>Meteo solaire</span>
+                    <strong>{{ dashboard.apiStatus.weather }}</strong>
+                </div>
+                <div class="source-chip">
+                    <span>Reseau FR</span>
+                    <strong>{{ dashboard.apiStatus.grid }}</strong>
+                </div>
+                <div class="source-chip">
+                    <span>Modele prevision J+1</span>
+                    <strong>{{ dashboard.apiStatus.forecast }}</strong>
+                </div>
+                <div class="source-chip">
+                    <span>Moteur IA</span>
+                    <strong>{{ dashboard.apiStatus.forecastAi }}</strong>
+                </div>
+            </div>
+        </section>
+
+        <section class="card location-card">
+            <form method="get" action="{{ path('app_dashboard') }}" class="location-form">
+                <div>
+                    <label for="place">Lieu</label>
+                    <input id="place" name="place" value="{{ dashboard.location.label }}" />
+                </div>
+                <div>
+                    <label for="lat">Latitude</label>
+                    <input id="lat" name="lat" value="{{ dashboard.location.lat }}" />
+                </div>
+                <div>
+                    <label for="lon">Longitude</label>
+                    <input id="lon" name="lon" value="{{ dashboard.location.lon }}" />
+                </div>
+                <button type="submit">Mettre a jour</button>
+            </form>
+        </section>
+
+        <section class="kpi-grid">
+            <article class="card kpi">
+                <h3>Prix moyen jour</h3>
+                <p>{{ dashboard.kpi.avgTodayPriceEurKwh }} EUR/kWh</p>
+                <small>France aujourd hui</small>
+            </article>
+            <article class="card kpi">
+                <h3>Prix actuel</h3>
+                <p>{{ dashboard.kpi.currentPriceEurKwh }} EUR/kWh</p>
+                <small>Dernier point disponible</small>
+            </article>
+            <article class="card kpi">
+                <h3>Conso nationale</h3>
+                <p>{{ dashboard.kpi.nationalConsumptionMw }} MW</p>
+                <small>RTE eco2mix</small>
+            </article>
+            <article class="card kpi">
+                <h3>Signal Ecowatt</h3>
+                <p>{{ dashboard.kpi.ecowattColor }}</p>
+                <small>Tension systeme electrique</small>
+            </article>
+            <article class="card kpi">
+                <h3>Temperature locale</h3>
+                <p>{{ dashboard.kpi.localTempC }} C</p>
+                <small>{{ dashboard.location.label }}</small>
+            </article>
+            <article class="card kpi kpi-positive">
+                <h3>Prod PV estimee</h3>
+                <p>{{ dashboard.kpi.estimatedPvTodayKwh }} kWh</p>
+                <small>Estimation meteo du jour</small>
+            </article>
+            <article class="card kpi">
+                <h3>Import prevu demain</h3>
+                <p>{{ dashboard.kpi.predictedImportTomorrowKwh }} kWh</p>
+                <small>Charge reseau anticipee</small>
+            </article>
+            <article class="card kpi {{ dashboard.kpi.predictedMarginTomorrowEur >= 0 ? 'kpi-positive' : '' }}">
+                <h3>Marge prevue demain</h3>
+                <p>{{ dashboard.kpi.predictedMarginTomorrowEur }} EUR</p>
+                <small>Achat/revente + batterie</small>
+            </article>
+        </section>
+
+        <section class="card forecast-card">
+            <header class="panel-head">
+                <h2>Prevision IA J+1 - camping</h2>
+            </header>
+            <p class="forecast-summary">{{ dashboard.forecast.ai.summary }}</p>
+            <div class="forecast-meta">
+                <span>Creux conseilles: <strong>{{ dashboard.forecast.strategy.bestBuySlots|join(', ') }}</strong></span>
+                <span>Pics conseilles: <strong>{{ dashboard.forecast.strategy.bestSellSlots|join(', ') }}</strong></span>
+            </div>
+            <ul class="forecast-actions">
+                {% for action in dashboard.forecast.ai.actions %}
+                    <li>{{ action }}</li>
+                {% endfor %}
+            </ul>
+        </section>
+
+        <section class="layout-grid clean-layout">
+            <article class="card panel">
+                <header class="panel-head">
+                    <h2>Prix FR aujourd hui (horaire)</h2>
+                </header>
+                <canvas id="todayPriceChart" height="120"></canvas>
+            </article>
+
+            <article class="card panel">
+                <header class="panel-head">
+                    <h2>Prix moyen FR - 14 derniers jours</h2>
+                </header>
+                <canvas id="priceHistoryChart" height="120"></canvas>
+            </article>
+
+            <article class="card panel">
+                <header class="panel-head">
+                    <h2>Consommation nationale recente (RTE)</h2>
+                </header>
+                <canvas id="nationalConsumptionChart" height="120"></canvas>
+            </article>
+
+            <article class="card panel">
+                <header class="panel-head">
+                    <h2>Meteo locale 48h</h2>
+                </header>
+                <canvas id="weatherChart" height="120"></canvas>
+            </article>
+        </section>
+
+        <section class="card panel panel-xl">
+            <header class="panel-head">
+                <h2>Strategie demain: conso, PV, import et trading</h2>
+            </header>
+            <canvas id="tomorrowStrategyChart" class="chart-xl" height="170"></canvas>
+        </section>
+
+        <section class="card notifications">
+            <h2>Infos utiles</h2>
+            <ul>
+                {% for alert in dashboard.notifications %}
+                    <li class="notif notif-{{ alert.level }}">{{ alert.message }}</li>
+                {% else %}
+                    <li class="notif">Aucune alerte active.</li>
+                {% endfor %}
+            </ul>
+        </section>
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+    <script>
+        const dataset = {{ dashboard|json_encode|raw }};
+
+        const todayPriceCtx = document.getElementById('todayPriceChart');
+        new Chart(todayPriceCtx, {
+            type: 'line',
+            data: {
+                labels: dataset.series.todayPrice.labels,
+                datasets: [
+                    {
+                        label: 'Prix (EUR/kWh)',
+                        data: dataset.series.todayPrice.values,
+                        borderColor: '#1934b2',
+                        backgroundColor: 'rgba(25,52,178,0.12)',
+                        tension: 0.3,
+                        fill: true
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                interaction: { mode: 'index', intersect: false }
+            }
+        });
+
+        const priceHistoryCtx = document.getElementById('priceHistoryChart');
+        new Chart(priceHistoryCtx, {
+            type: 'bar',
+            data: {
+                labels: dataset.series.priceHistory.labels,
+                datasets: [{
+                    label: 'Prix moyen (EUR/kWh)',
+                    data: dataset.series.priceHistory.values,
+                    backgroundColor: '#14967f',
+                    borderRadius: 6
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false
+            }
+        });
+
+        const gridCtx = document.getElementById('nationalConsumptionChart');
+        new Chart(gridCtx, {
+            type: 'line',
+            data: {
+                labels: dataset.series.nationalConsumption.labels,
+                datasets: [
+                    {
+                        label: 'Consommation (MW)',
+                        data: dataset.series.nationalConsumption.values,
+                        borderColor: '#f0603d',
+                        backgroundColor: 'rgba(240,96,61,0.12)',
+                        tension: 0.25,
+                        fill: true
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false
+            }
+        });
+
+        const weatherCtx = document.getElementById('weatherChart');
+        new Chart(weatherCtx, {
+            type: 'line',
+            data: {
+                labels: dataset.series.weather48h.labels,
+                datasets: [
+                    {
+                        label: 'Temperature (C)',
+                        data: dataset.series.weather48h.temperature,
+                        borderColor: '#13895e',
+                        tension: 0.3,
+                        yAxisID: 'yTemp'
+                    },
+                    {
+                        label: 'Couverture nuageuse (%)',
+                        data: dataset.series.weather48h.cloud,
+                        borderColor: '#667085',
+                        borderDash: [6, 4],
+                        tension: 0.25,
+                        yAxisID: 'yCloud'
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    yTemp: { position: 'left' },
+                    yCloud: { position: 'right', min: 0, max: 100, grid: { drawOnChartArea: false } }
+                }
+            }
+        });
+
+        const tomorrowCtx = document.getElementById('tomorrowStrategyChart');
+        new Chart(tomorrowCtx, {
+            data: {
+                labels: dataset.series.tomorrowStrategy.labels,
+                datasets: [
+                    {
+                        type: 'line',
+                        label: 'Conso prevue (kWh)',
+                        data: dataset.series.tomorrowStrategy.load,
+                        borderColor: '#4b5563',
+                        tension: 0.25,
+                        yAxisID: 'yEnergy'
+                    },
+                    {
+                        type: 'line',
+                        label: 'PV prevu (kWh)',
+                        data: dataset.series.tomorrowStrategy.pv,
+                        borderColor: '#13895e',
+                        tension: 0.3,
+                        yAxisID: 'yEnergy'
+                    },
+                    {
+                        type: 'bar',
+                        label: 'Import reseau (kWh)',
+                        data: dataset.series.tomorrowStrategy.import,
+                        backgroundColor: 'rgba(240,96,61,0.45)',
+                        yAxisID: 'yEnergy'
+                    },
+                    {
+                        type: 'bar',
+                        label: 'Achat batterie (kWh)',
+                        data: dataset.series.tomorrowStrategy.buy,
+                        backgroundColor: 'rgba(25,52,178,0.35)',
+                        yAxisID: 'yEnergy'
+                    },
+                    {
+                        type: 'bar',
+                        label: 'Revente (kWh)',
+                        data: dataset.series.tomorrowStrategy.sell,
+                        backgroundColor: 'rgba(19,137,94,0.32)',
+                        yAxisID: 'yEnergy'
+                    },
+                    {
+                        type: 'line',
+                        label: 'Prix prevu (EUR/kWh)',
+                        data: dataset.series.tomorrowStrategy.prices,
+                        borderColor: '#1934b2',
+                        borderDash: [6, 4],
+                        tension: 0.2,
+                        yAxisID: 'yPrice'
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                interaction: { mode: 'index', intersect: false },
+                scales: {
+                    yEnergy: { position: 'left', beginAtZero: true },
+                    yPrice: { position: 'right', beginAtZero: true, grid: { drawOnChartArea: false } }
+                }
+            }
+        });
+    </script>
+{% endblock %}
